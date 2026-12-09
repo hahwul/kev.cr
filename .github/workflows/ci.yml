@@ -29,9 +29,7 @@ jobs:
       - name: Check each source file is independently requirable
         run: ./scripts/check_self_contained.sh
       - name: Run examples (smoke check)
-        # `examples/fetch.cr` hits the live CISA feed — skip it so CI is
-        # not gated on network availability and the upstream isn't probed
-        # on every push.
+        # Skip the live CISA feed example to keep this step offline.
         run: |
           for f in examples/*.cr; do
             case "$(basename "$f")" in
