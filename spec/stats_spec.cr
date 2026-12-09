@@ -25,14 +25,11 @@ describe KEV::Stats do
     # Every fixture vendor appears once, so any pair is valid; verify the
     # ordering invariant (counts descending).
     s.top_vendors.map(&.[1]).should eq(s.top_vendors.map(&.[1]).sort!.reverse!)
-    # CWEs across the fixture: CWE-20, CWE-917, CWE-294, CWE-77 — all 1 each.
     s.top_cwes.size.should be <= 2
   end
 
   it "breaks equal-count CWE ties by weakness number, not by text" do
-    # All four fixture CWEs occur once, so the tiebreak alone decides who
-    # makes the cut. Sorting the codes as strings put CWE-294 ahead of
-    # CWE-77 and pushed CWE-77 out of a top-2.
+    # Each fixture CWE occurs once, so the numeric tiebreak determines the top two.
     s = catalog.stats(top: 4)
     s.top_cwes.map(&.[0]).should eq(["CWE-20", "CWE-77", "CWE-294", "CWE-917"])
 
