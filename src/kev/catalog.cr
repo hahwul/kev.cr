@@ -62,6 +62,8 @@ module KEV
     # Parse a Catalog from a raw JSON string or IO.
     def self.parse(input : String | IO) : Catalog
       from_json_any(::JSON.parse(input))
+    rescue ex : InvalidByteSequenceError
+      raise ParseError.new("KEV catalog is not valid UTF-8", cause: ex)
     end
 
     # Alias for `parse`, mirroring the cvss.cr API surface.

@@ -630,3 +630,13 @@ describe KEV::Catalog do
     end
   end
 end
+
+describe "KEV catalog JSON encoding" do
+  it "reports malformed UTF-8 consistently for strings and IO" do
+    payload = %({"catalogVersion":"#{String.new(Bytes[0xff])}","dateReleased":"2024-01-01T00:00:00Z","count":0,"vulnerabilities":[]})
+    {payload, IO::Memory.new(payload)}.each do |input|
+      expect_raises(KEV::ParseError, /UTF-8/) { KEV::Catalog.parse(input) }
+    end
+    KEV::Catalog.parse?(IO::Memory.new(payload)).should be_nil
+  end
+end
