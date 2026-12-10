@@ -51,12 +51,14 @@ module KEV
 
     # Substring match against `vulnerability_name` (case-insensitive).
     def name_matches(substr : String) : Query
-      chain { |v| Query.icontains?(v.vulnerability_name, substr) }
+      needle = substr.downcase
+      chain { |v| v.vulnerability_name.downcase.includes?(needle) }
     end
 
     # Substring match against `short_description` (case-insensitive).
     def description_matches(substr : String) : Query
-      chain { |v| Query.icontains?(v.short_description, substr) }
+      needle = substr.downcase
+      chain { |v| v.short_description.downcase.includes?(needle) }
     end
 
     # Filter by CWE code (`"CWE-79"` or `"79"`).
@@ -138,13 +140,6 @@ module KEV
 
     def last? : Vulnerability?
       vulnerabilities.last?
-    end
-
-    # Case-insensitive substring test shared with `Catalog#search`. Not a
-    # `Regex`: PCRE raises `ArgumentError` when either string is not valid
-    # UTF-8, and `downcase` maps such bytes to U+FFFD instead.
-    protected def self.icontains?(haystack : String, needle : String) : Bool
-      haystack.downcase.includes?(needle.downcase)
     end
 
     private def chain(&block : Vulnerability -> Bool) : Query
