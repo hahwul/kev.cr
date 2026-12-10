@@ -367,12 +367,13 @@ module KEV
     # and `product`. Useful for a single "give me everything mentioning
     # log4j" hit without writing a custom `where` block.
     def search(query : String) : Array(Vulnerability)
+      needle = query.downcase
       vulnerabilities.select do |v|
-        Query.icontains?(v.cve_id, query) ||
-          Query.icontains?(v.vulnerability_name, query) ||
-          Query.icontains?(v.short_description, query) ||
-          Query.icontains?(v.vendor_project, query) ||
-          Query.icontains?(v.product, query)
+        v.cve_id.downcase.includes?(needle) ||
+          v.vulnerability_name.downcase.includes?(needle) ||
+          v.short_description.downcase.includes?(needle) ||
+          v.vendor_project.downcase.includes?(needle) ||
+          v.product.downcase.includes?(needle)
       end
     end
 
