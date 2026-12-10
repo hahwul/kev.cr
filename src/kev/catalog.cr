@@ -115,8 +115,13 @@ module KEV
       title : String? = nil,
     ) : Catalog
       csv = ::CSV.new(strip_bom(input), headers: true, strip: false)
+      headers = csv.headers
+      duplicates = headers.tally.select { |name, count| name.in?(CSV_HEADERS) && count > 1 }.keys
+      unless duplicates.empty?
+        raise ParseError.new("CSV contains duplicate column(s): #{duplicates.join(", ")}")
+      end
       # `forensicTriage` arrived with BOD 26-04; older CSVs lack the column.
-      missing = CSV_HEADERS - %w[forensicTriage] - csv.headers
+      missing = CSV_HEADERS - %w[forensicTriage] - headers
       unless missing.empty?
         raise ParseError.new("CSV is missing required column(s): #{missing.join(", ")}")
       end

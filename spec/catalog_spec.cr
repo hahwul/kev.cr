@@ -640,3 +640,10 @@ describe "KEV catalog JSON encoding" do
     KEV::Catalog.parse?(IO::Memory.new(payload)).should be_nil
   end
 end
+
+describe "KEV CSV column names" do
+  it "rejects duplicate catalog columns that would make field lookup ambiguous" do
+    input = (KEV::Catalog::CSV_HEADERS + ["cveID"]).join(',') + "\n"
+    expect_raises(KEV::ParseError, /duplicate column.*cveID/) { KEV::Catalog.parse_csv(input) }
+  end
+end
