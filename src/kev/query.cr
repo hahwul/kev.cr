@@ -63,7 +63,7 @@ module KEV
 
     # Filter by CWE code (`"CWE-79"` or `"79"`).
     def cwe(code : String) : Query
-      chain(&.has_cwe?(code))
+      Query.new(Vulnerability.filter_by_cwe(vulnerabilities, code))
     end
 
     # Keep only entries with `knownRansomwareCampaignUse: "Known"`.

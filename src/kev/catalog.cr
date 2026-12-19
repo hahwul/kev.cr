@@ -316,7 +316,7 @@ module KEV
 
     # All entries tagged with the given CWE (e.g. `"CWE-79"` or `"79"`).
     def by_cwe(code : String) : Array(Vulnerability)
-      vulnerabilities.select(&.has_cwe?(code))
+      Vulnerability.filter_by_cwe(vulnerabilities, code)
     end
 
     # All entries flagged as known ransomware-campaign exploits.
