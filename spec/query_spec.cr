@@ -20,6 +20,14 @@ describe KEV::Query do
     catalog.query.cwe("CWE-917").size.should eq(1)
   end
 
+  it "matches individual CWE checks after filtering, including invalid identifiers" do
+    {"CWE-00917", "917", "CWE-#{"9" * 100}", "CWE-", String.new(Bytes[0xff])}.each do |code|
+      expected = catalog.vulnerabilities.select(&.has_cwe?(code))
+      catalog.by_cwe(code).should eq(expected)
+      catalog.query.year(2024).cwe(code).to_a.should eq(expected.select { |v| v.cve_year == 2024 })
+    end
+  end
+
   it "chains multiple filters" do
     result = catalog.query
       .ransomware
