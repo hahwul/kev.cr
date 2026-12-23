@@ -606,6 +606,15 @@ describe KEV::Catalog do
         KEV::Catalog.parse_csv("#{header}\n,Apache,Log4j2,RCE,2021-12-10,d,a,2021-12-24,Known,,CWE-917\n")
       end
     end
+
+    it "checks extra cells beyond the header even when declared fields are blank" do
+      headers = KEV::Catalog::CSV_HEADERS
+      csv = "#{headers.join(",")}\n#{"," * headers.size}#{String.new(Bytes[0xff])}\n"
+      expect_raises(KEV::ParseError, "CSV data row 1: field '#{headers.size}' is not valid UTF-8") do
+        KEV::Catalog.parse_csv(csv)
+      end
+    end
+
     it "rejects a row that is not valid UTF-8" do
       header = KEV::Catalog::CSV_HEADERS.join(",")
       row = "CVE-2021-44228,Apache,Log4j2,RCE,2021-12-10,d#{String.new(Bytes[0xFF])},a,2021-12-24,Known,No,,CWE-917"

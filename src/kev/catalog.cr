@@ -134,13 +134,18 @@ module KEV
         # common use skips it. Parsing it instead reported the file as
         # broken with "invalid value '' for field 'cveID'".
         row += 1
-        cells = csv.row.to_a
-        next if cells.all?(&.empty?)
-        # RFC 8259 §8.1 does not bind CSV, but the JSON feed this mirrors is
-        # UTF-8 and invalid bytes would leak into `to_json` output.
-        if i = cells.index { |c| !c.valid_encoding? }
-          raise ParseError.new("CSV data row #{row}: field '#{csv.headers[i]? || i}' is not valid UTF-8")
+        # CSV#row copies its backing array. Inspect the current row in
+        # place, including any extra fields beyond the declared headers.
+        blank = true
+        i = 0
+        while cell = csv[i]?
+          unless cell.valid_encoding?
+            raise ParseError.new("CSV data row #{row}: field '#{headers[i]? || i}' is not valid UTF-8")
+          end
+          blank = false unless cell.empty?
+          i += 1
         end
+        next if blank
 
         cve_id = csv["cveID"]
         unless Vulnerability::CVE_ID_PATTERN.matches?(cve_id)
