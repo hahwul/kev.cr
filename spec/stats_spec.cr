@@ -48,6 +48,20 @@ describe KEV::Stats do
     s.top_cwes.should eq([{"CWE-9999", 2}])
   end
 
+  it "keeps totals and year counts when rankings are disabled" do
+    now = Time.utc(2030, 1, 1)
+    full = catalog.stats(top: Int32::MAX, now: now)
+    totals = catalog.stats(top: 0, now: now)
+    totals.by_year.should eq(full.by_year)
+    totals.overdue.should eq(full.overdue)
+    totals.ransomware.should eq(full.ransomware)
+    totals.top_vendors.should be_empty
+    totals.top_products.should be_empty
+    totals.top_cwes.should be_empty
+    full.top_vendors.map(&.[0]).should eq(catalog.vendors)
+    catalog.stats(top: 2).top_vendors.should eq(full.top_vendors.first(2))
+  end
+
   it "raises on negative top" do
     expect_raises(ArgumentError) { catalog.stats(top: -1) }
   end
