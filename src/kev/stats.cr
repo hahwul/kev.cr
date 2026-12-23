@@ -73,6 +73,7 @@ module KEV
         ransomware += 1 if v.known_ransomware?
         overdue += 1 if v.overdue?(now)
         by_year[v.cve_year] += 1
+        next if top == 0
         vendor_counts[v.vendor_project] += 1
         product_counts[v.product] += 1
         v.each_cwe { |c| cwe_counts[c] += 1 }
@@ -93,7 +94,13 @@ module KEV
     # Sort a count hash descending by count, then ascending by key so
     # ties are stable, then take the first `n`.
     private def self.top_n(counts : Hash(String, Int32), n : Int32) : Array(Tuple(String, Int32))
-      counts.to_a.sort_by! { |k, c| {-c, k} }.first(n)
+      # The pair already contains both sort keys. Avoid decorating each
+      # bucket with another tuple for sort_by!.
+      ranked = counts.to_a.sort! do |a, b|
+        order = b[1] <=> a[1]
+        order.zero? ? a[0] <=> b[0] : order
+      end
+      n >= ranked.size ? ranked : ranked.first(n)
     end
 
     # `top_n` for CWE buckets. Ties break on the weakness *number*, not on
