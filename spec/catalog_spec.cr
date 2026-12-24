@@ -685,6 +685,11 @@ end
 describe "KEV JSON byte limits" do
   it "respects the exact byte boundary and leaves caller streams open" do
     data = SpecFixtures.sample_catalog_json
+    KEV::Catalog.parse(IO::Memory.new(data), max_bytes: data.bytesize).size.should eq(4)
+    KEV::Catalog.parse(IO::Memory.new(data), max_bytes: Int32::MAX).size.should eq(4)
+    empty_limit = IO::Memory.new(data)
+    expect_raises(KEV::ParseError, "max_bytes") { KEV::Catalog.parse(empty_limit, max_bytes: 0) }
+    empty_limit.pos.should eq(1)
     KEV::Catalog.from_json(data, max_bytes: data.bytesize).size.should eq(4)
     KEV::Catalog.parse?(data, max_bytes: data.bytesize - 1).should be_nil
     io = IO::Memory.new(data)

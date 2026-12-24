@@ -65,8 +65,15 @@ module KEV
     def self.parse(input : String | IO, *, max_bytes : Int32? = nil) : Catalog
       if max_bytes
         raise ArgumentError.new("max_bytes must be non-negative") if max_bytes < 0
-        input = IO::Sized.new(input, max_bytes.to_i64 + 1).gets_to_end if input.is_a?(IO)
-        raise ParseError.new("KEV catalog exceeds max_bytes") if input.bytesize > max_bytes
+        if input.is_a?(IO)
+          raw = IO::Sized.new(input, max_bytes).gets_to_end
+          if raw.bytesize == max_bytes && input.read_byte
+            raise ParseError.new("KEV catalog exceeds max_bytes")
+          end
+          input = raw
+        elsif input.bytesize > max_bytes
+          raise ParseError.new("KEV catalog exceeds max_bytes")
+        end
         raise ParseError.new("KEV catalog is not valid UTF-8") unless input.valid_encoding?
       end
       from_json_any(::JSON.parse(input))
