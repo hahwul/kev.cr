@@ -60,20 +60,35 @@ module KEV
     end
 
     # Parse a Catalog from a raw JSON string or IO.
-    def self.parse(input : String | IO) : Catalog
+    # Set *max_bytes* to limit the JSON input. A bounded IO stays open and
+    # may be read one byte beyond the limit to detect oversized catalogs.
+    def self.parse(input : String | IO, *, max_bytes : Int32? = nil) : Catalog
+      if max_bytes
+        raise ArgumentError.new("max_bytes must be non-negative") if max_bytes < 0
+        if input.is_a?(IO)
+          raw = IO::Sized.new(input, max_bytes).gets_to_end
+          if raw.bytesize == max_bytes && input.read_byte
+            raise ParseError.new("KEV catalog exceeds max_bytes")
+          end
+          input = raw
+        elsif input.bytesize > max_bytes
+          raise ParseError.new("KEV catalog exceeds max_bytes")
+        end
+        raise ParseError.new("KEV catalog is not valid UTF-8") unless input.valid_encoding?
+      end
       from_json_any(::JSON.parse(input))
     rescue ex : InvalidByteSequenceError
       raise ParseError.new("KEV catalog is not valid UTF-8", cause: ex)
     end
 
     # Alias for `parse`, mirroring the cvss.cr API surface.
-    def self.from_json(input : String | IO) : Catalog
-      parse(input)
+    def self.from_json(input : String | IO, *, max_bytes : Int32? = nil) : Catalog
+      parse(input, max_bytes: max_bytes)
     end
 
     # Non-raising parse — returns nil on malformed input.
-    def self.parse?(input : String | IO) : Catalog?
-      parse(input)
+    def self.parse?(input : String | IO, *, max_bytes : Int32? = nil) : Catalog?
+      parse(input, max_bytes: max_bytes)
     rescue Error | ::JSON::ParseException
       nil
     end
@@ -108,12 +123,16 @@ module KEV
     # ```
     # catalog = KEV::Catalog.parse_csv(File.read("kev.csv"))
     # ```
+    # Set *max_rows* to cap the number of nonblank records collected.
     def self.parse_csv(
       input : String | IO,
       catalog_version : String = "csv",
       date_released : Time = Time.utc,
       title : String? = nil,
+      *,
+      max_rows : Int32? = nil,
     ) : Catalog
+      raise ArgumentError.new("max_rows must be non-negative") if max_rows && max_rows < 0
       csv = ::CSV.new(strip_bom(input), headers: true, strip: false)
       headers = csv.headers
       duplicates = headers.tally.select { |name, count| name.in?(CSV_HEADERS) && count > 1 }.keys
@@ -147,6 +166,7 @@ module KEV
         end
         next if blank
 
+        raise ParseError.new("CSV exceeds max_rows") if max_rows && vulns.size >= max_rows
         cve_id = csv["cveID"]
         unless Vulnerability::CVE_ID_PATTERN.matches?(cve_id)
           raise InvalidValueError.new("cveID", cve_id)
