@@ -356,12 +356,16 @@ module KEV
 
     # All distinct vendor names in the catalog, sorted.
     def vendors : Array(String)
-      vulnerabilities.map(&.vendor_project).uniq!.sort!
+      names = Set(String).new
+      vulnerabilities.each { |v| names << v.vendor_project }
+      names.to_a.sort!
     end
 
     # All distinct products, sorted.
     def products : Array(String)
-      vulnerabilities.map(&.product).uniq!.sort!
+      names = Set(String).new
+      vulnerabilities.each { |v| names << v.product }
+      names.to_a.sort!
     end
 
     # All distinct CWE codes referenced in the catalog, sorted by weakness
@@ -425,15 +429,21 @@ module KEV
     # `date_added` are broken by `cve_id` for stability.
     def latest(n : Int32 = 10) : Array(Vulnerability)
       raise ArgumentError.new("latest count must be >= 0") if n < 0
-      vulnerabilities
-        .sort_by { |v| {-v.date_added.to_unix, v.cve_id} }
-        .first(n)
+      return [] of Vulnerability if n.zero? || vulnerabilities.empty?
+      return [vulnerabilities.min_by { |v| {-v.date_added.to_unix, v.cve_id} }] if n == 1
+
+      sorted = vulnerabilities.sort_by { |v| {-v.date_added.to_unix, v.cve_id} }
+      n >= sorted.size ? sorted : sorted.first(n)
     end
 
     # The N oldest entries (earliest first). Ties broken by `cve_id`.
     def oldest(n : Int32 = 10) : Array(Vulnerability)
       raise ArgumentError.new("oldest count must be >= 0") if n < 0
-      vulnerabilities.sort.first(n)
+      return [] of Vulnerability if n.zero? || vulnerabilities.empty?
+      return [vulnerabilities.min] if n == 1
+
+      sorted = vulnerabilities.sort
+      n >= sorted.size ? sorted : sorted.first(n)
     end
 
     # Start a chainable `Query` over this catalog's entries.
