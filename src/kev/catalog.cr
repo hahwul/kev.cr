@@ -546,7 +546,7 @@ module KEV
     end
 
     def inspect(io : IO) : Nil
-      io << "#<KEV::Catalog version=" << catalog_version
+      io << "#<KEV::Catalog version=" << catalog_version.inspect
       io << " released=" << format_datetime(date_released)
       io << " entries=" << vulnerabilities.size
       io << " reported_count=" << count
