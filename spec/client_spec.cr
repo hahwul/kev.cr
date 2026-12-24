@@ -576,3 +576,19 @@ describe KEV::Client do
     end
   end
 end
+
+describe "Retry delay bounds" do
+  it "rejects negative delays and non-positive attempt numbers" do
+    expect_raises(KEV::FetchError, /retry_backoff/) { KEV::Client.new(retry_backoff: -1.second) }
+    expect_raises(ArgumentError, /attempt/) { KEV::Client.new.backoff_delay(Int32::MIN) }
+  end
+
+  it "saturates extreme delays and preserves zero backoff" do
+    {Time::Span::MAX, 1.nanosecond}.each do |base|
+      delay = KEV::Client.new(retry_backoff: base).backoff_delay(Int32::MAX)
+      delay.should be >= KEV::Client::MAX_BACKOFF
+      delay.should be <= KEV::Client::MAX_BACKOFF * 1.1
+    end
+    KEV::Client.new(retry_backoff: Time::Span.zero).backoff_delay(Int32::MAX).should eq(Time::Span.zero)
+  end
+end
