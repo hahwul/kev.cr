@@ -355,9 +355,10 @@ module KEV
       raw = headers["Retry-After"]?
       return unless raw
       raw = raw.strip
-      if seconds = raw.to_i?
-        return if seconds < 0
-        return seconds.clamp(0, 60).seconds
+      # A delay is an unsigned decimal. Values too large to parse still
+      # represent delays above our one-minute cap.
+      if !raw.empty? && raw.each_byte.all? { |byte| 48 <= byte <= 57 }
+        return (raw.to_u64? || 60_u64).clamp(0_u64, 60_u64).to_i.seconds
       end
       begin
         target = HTTP.parse_time(raw)

@@ -600,3 +600,20 @@ describe "HTTP configuration" do
     expect_raises(KEV::FetchError, /read_timeout/) { KEV::Client.new(read_timeout: -1.second) }
   end
 end
+
+class KEV::Client
+  def spec_retry_delay(value : String) : Time::Span?
+    retry_after_delay(HTTP::Headers{"Retry-After" => value})
+  end
+end
+
+describe "Retry delay parsing" do
+  it "saturates long decimal delays without accepting signed values" do
+    client = KEV::Client.new
+    client.spec_retry_delay(" 0002 ").should eq(2.seconds)
+    client.spec_retry_delay("2147483648").should eq(60.seconds)
+    client.spec_retry_delay("9" * 32).should eq(60.seconds)
+    client.spec_retry_delay("-1").should be_nil
+    client.spec_retry_delay("+1").should be_nil
+  end
+end
