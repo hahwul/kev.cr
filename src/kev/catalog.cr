@@ -356,12 +356,16 @@ module KEV
 
     # All distinct vendor names in the catalog, sorted.
     def vendors : Array(String)
-      vulnerabilities.map(&.vendor_project).uniq!.sort!
+      names = Set(String).new
+      vulnerabilities.each { |v| names << v.vendor_project }
+      names.to_a.sort!
     end
 
     # All distinct products, sorted.
     def products : Array(String)
-      vulnerabilities.map(&.product).uniq!.sort!
+      names = Set(String).new
+      vulnerabilities.each { |v| names << v.product }
+      names.to_a.sort!
     end
 
     # All distinct CWE codes referenced in the catalog, sorted by weakness
