@@ -520,9 +520,10 @@ describe KEV::Client do
       KEV::Catalog.parse_csv(csv.byte_slice(0, cut)).size.should be < KEV::Catalog.parse_csv(csv).size
 
       with_raw_server(raw.to_slice) do |url|
-        expect_raises(KEV::FetchError, /truncated/) do
+        error = expect_raises(KEV::FetchError, /truncated/) do
           KEV::Client.new(url, max_retries: 0).fetch_csv
         end
+        error.cause.should be_a(IO::EOFError)
       end
     end
 

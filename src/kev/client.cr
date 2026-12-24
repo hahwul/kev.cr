@@ -260,7 +260,7 @@ module KEV
     private def parse_uri(raw : String, what : String = "invalid KEV feed URL") : URI
       URI.parse(raw)
     rescue ex : URI::Error | OverflowError
-      raise FetchError.new("#{what} #{raw.inspect}: #{ex.message}")
+      raise FetchError.new("#{what} #{raw.inspect}: #{ex.message}", cause: ex)
     end
 
     # Issue a single GET, transparently retrying transient failures —
@@ -300,7 +300,7 @@ module KEV
           # `perform_request`). The stdlib reports a gzip body cut short —
           # CISA serves the feed gzip-encoded — as a `Compress` error.
           if attempt > @max_retries
-            raise FetchError.new("KEV feed request to #{target_url} failed: #{ex.message}")
+            raise FetchError.new("KEV feed request to #{target_url} failed: #{ex.message}", cause: ex)
           end
           sleep_backoff(attempt)
         end
@@ -322,7 +322,7 @@ module KEV
         # unsupported version, an unparseable `Content-Length` — surfaces
         # from the stdlib as a bare `Exception` / `ArgumentError`. Another
         # attempt would read the same bytes, so fail at once.
-        raise FetchError.new("KEV feed at #{uri} sent a malformed HTTP response: #{ex.message}")
+        raise FetchError.new("KEV feed at #{uri} sent a malformed HTTP response: #{ex.message}", cause: ex)
       ensure
         client.close
       end
