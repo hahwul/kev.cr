@@ -665,3 +665,19 @@ describe "KEV CSV column names" do
     expect_raises(KEV::ParseError, /duplicate column.*cveID/) { KEV::Catalog.parse_csv(input) }
   end
 end
+
+describe "Catalog diagnostics" do
+  it "keeps control characters in feed fields out of log lines" do
+    json = JSON.parse(SpecFixtures.sample_catalog_json)
+    json.as_h["catalogVersion"] = JSON::Any.new("v1\nnext")
+    json["vulnerabilities"].as_a.each do |row|
+      row.as_h["vendorProject"] = JSON::Any.new("example\r\nname")
+      row.as_h["product"] = JSON::Any.new("product\tname")
+    end
+    catalog = KEV::Catalog.parse(json.to_json)
+    {catalog.inspect, catalog.first.inspect, catalog.stats.inspect}.each do |output|
+      output.should_not match(/[\t\r\n]/)
+    end
+    catalog.first.vendor_project.should eq("example\r\nname")
+  end
+end

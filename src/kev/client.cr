@@ -116,6 +116,12 @@ module KEV
     )
       raise FetchError.new("max_redirects must be >= 0 (got #{@max_redirects})") if @max_redirects < 0
       raise FetchError.new("max_retries must be >= 0 (got #{@max_retries})") if @max_retries < 0
+      raise FetchError.new("retry_backoff must be non-negative") if @retry_backoff.negative?
+      raise FetchError.new("connect_timeout must be non-negative") if @connect_timeout.negative?
+      raise FetchError.new("read_timeout must be non-negative") if @read_timeout.negative?
+      unless HTTP::Headers.new.valid_value?(@user_agent)
+        raise FetchError.new("invalid User-Agent header value")
+      end
     end
 
     # Fetch and parse the catalog. Raises `FetchError` on any transport
@@ -378,12 +384,16 @@ module KEV
     #
     # Public so the cap/jitter bounds can be unit-tested without sleeping.
     def backoff_delay(attempt : Int32) : Time::Span
-      shift = attempt - 1
-      # Guard against `1 << n` overflow for large attempt counts before the
-      # cap is even applied.
-      factor = shift >= 30 ? (1_i64 << 30) : (1_i64 << shift)
-      base = @retry_backoff * factor
-      capped = base < MAX_BACKOFF ? base : MAX_BACKOFF
+      raise ArgumentError.new("attempt must be positive") unless attempt > 0
+      return Time::Span.zero if @retry_backoff.zero?
+
+      # Saturate before doubling. Even a one-nanosecond delay reaches
+      # the cap within 35 iterations, regardless of the attempt count.
+      capped = Math.min(@retry_backoff, MAX_BACKOFF)
+      (attempt - 1).times do
+        break if capped == MAX_BACKOFF
+        capped = Math.min(capped * 2, MAX_BACKOFF)
+      end
       jitter = capped * (rand * 0.1)
       capped + jitter
     end

@@ -118,7 +118,7 @@ module KEV
       io << " years=" << by_year.size
       io << " top_vendor="
       if first = top_vendors.first?
-        io << first[0] << "(" << first[1] << ")"
+        io << first[0].inspect << "(" << first[1] << ")"
       else
         io << "—"
       end
