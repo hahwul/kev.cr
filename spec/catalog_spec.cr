@@ -695,3 +695,15 @@ describe "KEV JSON byte limits" do
     io.closed?.should be_false
   end
 end
+
+describe "KEV CSV record limits" do
+  it "counts nonblank records and fails before adding an excess row" do
+    csv = SpecFixtures.sample_catalog.to_csv
+    KEV::Catalog.parse_csv(csv + "\n", max_rows: 4).size.should eq(4)
+    KEV::Catalog.parse_csv?(csv, max_rows: 3).should be_nil
+    io = IO::Memory.new(csv)
+    expect_raises(ArgumentError) { KEV::Catalog.parse_csv(io, max_rows: -1) }
+    io.pos.should eq(0)
+    expect_raises(KEV::ParseError, "max_rows") { KEV::Catalog.parse_csv(io, max_rows: 0) }
+  end
+end

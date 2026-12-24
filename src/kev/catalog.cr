@@ -116,12 +116,16 @@ module KEV
     # ```
     # catalog = KEV::Catalog.parse_csv(File.read("kev.csv"))
     # ```
+    # Set *max_rows* to cap the number of nonblank records collected.
     def self.parse_csv(
       input : String | IO,
       catalog_version : String = "csv",
       date_released : Time = Time.utc,
       title : String? = nil,
+      *,
+      max_rows : Int32? = nil,
     ) : Catalog
+      raise ArgumentError.new("max_rows must be non-negative") if max_rows && max_rows < 0
       csv = ::CSV.new(strip_bom(input), headers: true, strip: false)
       headers = csv.headers
       duplicates = headers.tally.select { |name, count| name.in?(CSV_HEADERS) && count > 1 }.keys
@@ -155,6 +159,7 @@ module KEV
         end
         next if blank
 
+        raise ParseError.new("CSV exceeds max_rows") if max_rows && vulns.size >= max_rows
         cve_id = csv["cveID"]
         unless Vulnerability::CVE_ID_PATTERN.matches?(cve_id)
           raise InvalidValueError.new("cveID", cve_id)
