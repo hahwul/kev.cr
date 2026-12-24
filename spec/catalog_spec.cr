@@ -442,6 +442,15 @@ describe KEV::Catalog do
       oldest.first.date_added.should be <= oldest.last.date_added
     end
 
+    it "handles zero, single, and oversized windows without changing feed order" do
+      original = catalog.to_a.dup
+      catalog.latest(0).should be_empty
+      catalog.oldest(0).should be_empty
+      catalog.latest(1).should eq(catalog.latest(Int32::MAX).first(1))
+      catalog.oldest(1).should eq(catalog.oldest(Int32::MAX).first(1))
+      catalog.to_a.should eq(original)
+    end
+
     it "#latest / #oldest raise on negative N" do
       expect_raises(ArgumentError) { catalog.latest(-1) }
       expect_raises(ArgumentError) { catalog.oldest(-1) }
