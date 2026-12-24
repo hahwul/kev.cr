@@ -681,3 +681,17 @@ describe "Catalog diagnostics" do
     catalog.first.vendor_project.should eq("example\r\nname")
   end
 end
+
+describe "KEV JSON byte limits" do
+  it "respects the exact byte boundary and leaves caller streams open" do
+    data = SpecFixtures.sample_catalog_json
+    KEV::Catalog.from_json(data, max_bytes: data.bytesize).size.should eq(4)
+    KEV::Catalog.parse?(data, max_bytes: data.bytesize - 1).should be_nil
+    io = IO::Memory.new(data)
+    expect_raises(ArgumentError) { KEV::Catalog.parse(io, max_bytes: -1) }
+    io.pos.should eq(0)
+    expect_raises(KEV::ParseError, "max_bytes") { KEV::Catalog.parse(io, max_bytes: 32) }
+    io.pos.should eq(33)
+    io.closed?.should be_false
+  end
+end

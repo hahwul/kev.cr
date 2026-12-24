@@ -60,20 +60,28 @@ module KEV
     end
 
     # Parse a Catalog from a raw JSON string or IO.
-    def self.parse(input : String | IO) : Catalog
+    # Set *max_bytes* to limit the JSON input. A bounded IO stays open and
+    # may be read one byte beyond the limit to detect oversized catalogs.
+    def self.parse(input : String | IO, *, max_bytes : Int32? = nil) : Catalog
+      if max_bytes
+        raise ArgumentError.new("max_bytes must be non-negative") if max_bytes < 0
+        input = IO::Sized.new(input, max_bytes.to_i64 + 1).gets_to_end if input.is_a?(IO)
+        raise ParseError.new("KEV catalog exceeds max_bytes") if input.bytesize > max_bytes
+        raise ParseError.new("KEV catalog is not valid UTF-8") unless input.valid_encoding?
+      end
       from_json_any(::JSON.parse(input))
     rescue ex : InvalidByteSequenceError
       raise ParseError.new("KEV catalog is not valid UTF-8", cause: ex)
     end
 
     # Alias for `parse`, mirroring the cvss.cr API surface.
-    def self.from_json(input : String | IO) : Catalog
-      parse(input)
+    def self.from_json(input : String | IO, *, max_bytes : Int32? = nil) : Catalog
+      parse(input, max_bytes: max_bytes)
     end
 
     # Non-raising parse — returns nil on malformed input.
-    def self.parse?(input : String | IO) : Catalog?
-      parse(input)
+    def self.parse?(input : String | IO, *, max_bytes : Int32? = nil) : Catalog?
+      parse(input, max_bytes: max_bytes)
     rescue Error | ::JSON::ParseException
       nil
     end
