@@ -520,9 +520,10 @@ describe KEV::Client do
       KEV::Catalog.parse_csv(csv.byte_slice(0, cut)).size.should be < KEV::Catalog.parse_csv(csv).size
 
       with_raw_server(raw.to_slice) do |url|
-        expect_raises(KEV::FetchError, /truncated/) do
+        error = expect_raises(KEV::FetchError, /truncated/) do
           KEV::Client.new(url, max_retries: 0).fetch_csv
         end
+        error.cause.should be_a(IO::EOFError)
       end
     end
 
@@ -598,5 +599,42 @@ describe "HTTP configuration" do
     expect_raises(KEV::FetchError, /User-Agent/) { KEV::Client.new(user_agent: "example\nagent") }
     expect_raises(KEV::FetchError, /connect_timeout/) { KEV::Client.new(connect_timeout: -1.second) }
     expect_raises(KEV::FetchError, /read_timeout/) { KEV::Client.new(read_timeout: -1.second) }
+  end
+end
+
+class KEV::Client
+  def spec_retry_delay(value : String) : Time::Span?
+    retry_after_delay(HTTP::Headers{"Retry-After" => value})
+  end
+end
+
+describe "Retry delay parsing" do
+  it "saturates long decimal delays without accepting signed values" do
+    client = KEV::Client.new
+    client.spec_retry_delay(" 0002 ").should eq(2.seconds)
+    client.spec_retry_delay("2147483648").should eq(60.seconds)
+    client.spec_retry_delay("9" * 32).should eq(60.seconds)
+    client.spec_retry_delay("-1").should be_nil
+    client.spec_retry_delay("+1").should be_nil
+  end
+end
+
+describe "Redirect chains" do
+  it "resolves each relative target against the current hop" do
+    paths = [] of String
+    handler = ->(context : HTTP::Server::Context) do
+      paths << context.request.path
+      if paths.size <= 2
+        context.response.status_code = 307
+        context.response.headers["Location"] = paths.size == 1 ? "nested/next" : "final"
+      else
+        context.response.print(SpecFixtures.sample_catalog_json)
+      end
+      nil
+    end
+    with_scripted_server(handler) do |base|
+      KEV::Client.new("#{base}/start", max_redirects: 2).fetch.size.should eq(4)
+    end
+    paths.should eq(["/start", "/nested/next", "/nested/final"])
   end
 end
