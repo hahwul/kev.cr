@@ -617,3 +617,23 @@ describe "Retry delay parsing" do
     client.spec_retry_delay("+1").should be_nil
   end
 end
+
+describe "Redirect chains" do
+  it "resolves each relative target against the current hop" do
+    paths = [] of String
+    handler = ->(context : HTTP::Server::Context) do
+      paths << context.request.path
+      if paths.size <= 2
+        context.response.status_code = 307
+        context.response.headers["Location"] = paths.size == 1 ? "nested/next" : "final"
+      else
+        context.response.print(SpecFixtures.sample_catalog_json)
+      end
+      nil
+    end
+    with_scripted_server(handler) do |base|
+      KEV::Client.new("#{base}/start", max_redirects: 2).fetch.size.should eq(4)
+    end
+    paths.should eq(["/start", "/nested/next", "/nested/final"])
+  end
+end

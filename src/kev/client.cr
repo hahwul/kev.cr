@@ -195,67 +195,63 @@ module KEV
     end
 
     private def get(extra_headers : HTTP::Headers, accept_304 : Bool = false, accept : String = "application/json") : HTTP::Client::Response
-      do_get(url, extra_headers, accept_304, accept, redirects_left: max_redirects)
-    end
-
-    private def do_get(
-      target_url : String,
-      extra_headers : HTTP::Headers,
-      accept_304 : Bool,
-      accept : String,
-      redirects_left : Int32,
-    ) : HTTP::Client::Response
-      uri = parse_uri(target_url)
-      unless {"http", "https"}.includes?(uri.scheme)
-        raise FetchError.new("KEV feed URL must be http(s): #{target_url}")
-      end
-      # `HTTP::Client.new(uri)` raises a bare `ArgumentError` for a URL
-      # that has a scheme but no authority (`"http:///feed.json"`,
-      # `"https://:8080/x"`). Every other bad-URL case here answers with
-      # `FetchError`, so check the host up front and keep the contract.
-      if (host = uri.host).nil? || host.empty?
-        raise FetchError.new("KEV feed URL has no host: #{target_url}")
-      end
-      # `URI.parse` accepts any port that fits an `Int32`; out of range it
-      # would fail as a retried "connection error".
-      if (port = uri.port) && !port.in?(0..65535)
-        raise FetchError.new("KEV feed URL has an out-of-range port: #{target_url}")
-      end
-
-      headers = HTTP::Headers{
-        "Accept"     => accept,
-        "User-Agent" => user_agent,
-      }
-      # Preserve multi-value headers — `HTTP::Headers#add` appends to the
-      # existing array, where the previous `headers[k] = v.join(",")` would
-      # have flattened multiple values into one comma-joined string.
-      extra_headers.each do |k, values|
-        values.each { |v| headers.add(k, v) }
-      end
-
-      response = request_with_retry(uri, target_url, headers)
-
-      return response if accept_304 && response.status_code == 304
-
-      if FOLLOWABLE_REDIRECTS.includes?(response.status_code)
-        if redirects_left <= 0
-          raise FetchError.new(
-            "KEV feed at #{target_url} returned HTTP #{response.status_code} #{response.status_message} " \
-            "but the redirect budget is exhausted (max_redirects=#{max_redirects}). " \
-            "Resolve the final URL yourself, or construct the client with a higher max_redirects."
-          )
+      target_url = url
+      redirects_left = max_redirects
+      # Keep stack usage independent of the configured redirect budget.
+      loop do
+        uri = parse_uri(target_url)
+        unless {"http", "https"}.includes?(uri.scheme)
+          raise FetchError.new("KEV feed URL must be http(s): #{target_url}")
         end
-        location = response.headers["Location"]?
-        raise FetchError.new("KEV feed redirect from #{target_url} missing Location header") unless location
-        loc = parse_uri(location, "KEV feed redirect from #{target_url} has an invalid Location")
-        next_url = loc.absolute? ? location : uri.resolve(loc).to_s
-        return do_get(next_url, extra_headers, accept_304, accept, redirects_left - 1)
-      end
+        # `HTTP::Client.new(uri)` raises a bare `ArgumentError` for a URL
+        # that has a scheme but no authority (`"http:///feed.json"`,
+        # `"https://:8080/x"`). Every other bad-URL case here answers with
+        # `FetchError`, so check the host up front and keep the contract.
+        if (host = uri.host).nil? || host.empty?
+          raise FetchError.new("KEV feed URL has no host: #{target_url}")
+        end
+        # `URI.parse` accepts any port that fits an `Int32`; out of range it
+        # would fail as a retried "connection error".
+        if (port = uri.port) && !port.in?(0..65535)
+          raise FetchError.new("KEV feed URL has an out-of-range port: #{target_url}")
+        end
 
-      unless response.success?
-        raise FetchError.new("KEV feed at #{target_url} returned HTTP #{response.status_code} #{response.status_message}")
+        headers = HTTP::Headers{
+          "Accept"     => accept,
+          "User-Agent" => user_agent,
+        }
+        # Preserve multi-value headers — `HTTP::Headers#add` appends to the
+        # existing array, where the previous `headers[k] = v.join(",")` would
+        # have flattened multiple values into one comma-joined string.
+        extra_headers.each do |k, values|
+          values.each { |v| headers.add(k, v) }
+        end
+
+        response = request_with_retry(uri, target_url, headers)
+
+        return response if accept_304 && response.status_code == 304
+
+        if FOLLOWABLE_REDIRECTS.includes?(response.status_code)
+          if redirects_left <= 0
+            raise FetchError.new(
+              "KEV feed at #{target_url} returned HTTP #{response.status_code} #{response.status_message} " \
+              "but the redirect budget is exhausted (max_redirects=#{max_redirects}). " \
+              "Resolve the final URL yourself, or construct the client with a higher max_redirects."
+            )
+          end
+          location = response.headers["Location"]?
+          raise FetchError.new("KEV feed redirect from #{target_url} missing Location header") unless location
+          loc = parse_uri(location, "KEV feed redirect from #{target_url} has an invalid Location")
+          target_url = loc.absolute? ? location : uri.resolve(loc).to_s
+          redirects_left -= 1
+          next
+        end
+
+        unless response.success?
+          raise FetchError.new("KEV feed at #{target_url} returned HTTP #{response.status_code} #{response.status_message}")
+        end
+        return response
       end
-      response
     end
 
     # `URI.parse` raises `URI::Error` on a non-numeric port and
