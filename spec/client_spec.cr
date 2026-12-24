@@ -592,3 +592,11 @@ describe "Retry delay bounds" do
     KEV::Client.new(retry_backoff: Time::Span.zero).backoff_delay(Int32::MAX).should eq(Time::Span.zero)
   end
 end
+
+describe "HTTP configuration" do
+  it "validates headers and timeouts before opening a connection" do
+    expect_raises(KEV::FetchError, /User-Agent/) { KEV::Client.new(user_agent: "example\nagent") }
+    expect_raises(KEV::FetchError, /connect_timeout/) { KEV::Client.new(connect_timeout: -1.second) }
+    expect_raises(KEV::FetchError, /read_timeout/) { KEV::Client.new(read_timeout: -1.second) }
+  end
+end

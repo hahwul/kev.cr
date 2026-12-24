@@ -117,6 +117,11 @@ module KEV
       raise FetchError.new("max_redirects must be >= 0 (got #{@max_redirects})") if @max_redirects < 0
       raise FetchError.new("max_retries must be >= 0 (got #{@max_retries})") if @max_retries < 0
       raise FetchError.new("retry_backoff must be non-negative") if @retry_backoff.negative?
+      raise FetchError.new("connect_timeout must be non-negative") if @connect_timeout.negative?
+      raise FetchError.new("read_timeout must be non-negative") if @read_timeout.negative?
+      unless HTTP::Headers.new.valid_value?(@user_agent)
+        raise FetchError.new("invalid User-Agent header value")
+      end
     end
 
     # Fetch and parse the catalog. Raises `FetchError` on any transport
