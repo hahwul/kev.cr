@@ -1,5 +1,5 @@
 name: kev
-version: 0.1.0
+version: 0.2.0
 description: |
   A Crystal implementation of the CISA Known Exploited Vulnerabilities (KEV)
   catalog. Parses, queries, fetches, and serializes the official feed
