@@ -19,3 +19,9 @@ and dependencies, run on an idle machine and repeat noisy cases. Checksums flag
 changes in the measured result and supplement the full spec suite.
 
 Scale counts entries. Fixtures vary the fraction of 2024 entries with CWE-079 and expired deadlines. Results summarize match counts or total days.
+
+Ranked summary cases vary the requested top count and frequency distribution. Scale counts catalog entries. Checksums include all three ordered ranking lists.
+
+Use `--fixed` to run exactly 100 operations per case in a single batch.
+This mode reports the mean per operation and is intended for whole-process measurements.
+Without that flag the runner uses warmed batches as described above.

@@ -3,6 +3,17 @@ require "digest/crc32"
 
 # Measure the operation only. Keep the result live and verify it outside the loop.
 private def measure(&)
+  # A fixed amount of work lets external tools compare CPU time and peak RSS.
+  if ARGV.includes?("--fixed")
+    before = GC.stats.total_bytes
+    start = Time.instant
+    value = yield
+    99.times { value = yield }
+    elapsed = (Time.instant - start).total_nanoseconds
+    allocated = GC.stats.total_bytes - before
+    return {Digest::CRC32.checksum(value.to_s), elapsed / 100, allocated / 100}
+  end
+
   value = yield
   count = 1
   loop do
@@ -25,6 +36,10 @@ private def measure(&)
 end
 
 private def run_case(op, fixture, size)
+  if op.in?({"top1", "top3", "top5", "top10", "top25"})
+    return run_extended_case(op, fixture, size)
+  end
+
   now = Time.utc(2026, 1, 5, 13)
   period = case fixture
            when "all"       then 1
@@ -47,6 +62,27 @@ private def run_case(op, fixture, size)
   when "due"     then measure { query.due_within(7.days, now).size }
   when "days"    then measure { items.sum { |v| v.days_until_due(now) } }
   else                raise "Unknown operation"
+  end
+end
+
+private def run_extended_case(op, fixture, size)
+  today = Time.utc(2026, 1, 1)
+  items = Array.new(size) do |i|
+    bucket = case fixture
+             when "distinct"   then i
+             when "pairs"      then i // 2
+             when "skewed"     then i % 3 == 0 ? 0 : i
+             when "bounded"    then i % 12
+             when "descending" then size - i
+             else                   raise "Unknown distribution"
+             end
+    KEV::Vulnerability.new("CVE-2025-#{1000 + i}", "vendor#{bucket}", "app#{bucket}", "Issue", today, "d", "a", today, cwes: ["CWE-#{bucket + 1}", "CWE-20"])
+  end
+  catalog = KEV::Catalog.new("v", today, size, items)
+  top = op.lchop("top").to_i
+  measure do
+    stats = catalog.stats(top: top, now: today)
+    {stats.top_vendors, stats.top_products, stats.top_cwes}
   end
 end
 

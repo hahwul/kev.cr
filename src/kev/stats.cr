@@ -94,6 +94,9 @@ module KEV
     # Sort a count hash descending by count, then ascending by key so
     # ties are stable, then take the first `n`.
     private def self.top_n(counts : Hash(String, Int32), n : Int32) : Array(Tuple(String, Int32))
+      if n <= 32 && n < counts.size // 2
+        return bounded_top(counts, n) { |key, count| {-count, key} }
+      end
       # The pair already contains both sort keys. Avoid decorating each
       # bucket with another tuple for sort_by!.
       ranked = counts.to_a.sort! do |a, b|
@@ -108,7 +111,28 @@ module KEV
     # `CWE-20`, and which codes make the cut at the `top` boundary depends
     # on string ordering nobody asked for.
     private def self.top_cwes_n(counts : Hash(String, Int32), n : Int32) : Array(Tuple(String, Int32))
-      counts.to_a.sort_by! { |k, c| {-c, Vulnerability.cwe_sort_key(k)} }.first(n)
+      if n <= 32 && n < counts.size // 2
+        return bounded_top(counts, n) { |key, count| {-count, Vulnerability.cwe_sort_key(key)} }
+      end
+      ranked = counts.to_a.sort_by! { |k, c| {-c, Vulnerability.cwe_sort_key(k)} }
+      n >= ranked.size ? ranked : ranked.first(n)
+    end
+
+    # For a short prefix, keep only the best n buckets in rank order.
+    # Compute each sort key once, including the numeric CWE tie breaker.
+    private def self.bounded_top(counts, n, & : String, Int32 -> T) : Array(Tuple(String, Int32)) forall T
+      return [] of Tuple(String, Int32) if n.zero?
+      best = Array(Tuple(T, String, Int32)).new(n)
+      counts.each do |key, count|
+        rank = yield key, count
+        if best.size == n
+          next if rank >= best.last[0]
+          best.pop
+        end
+        index = best.bsearch_index { |entry| entry[0] > rank } || best.size
+        best.insert(index, {rank, key, count})
+      end
+      best.map { |entry| {entry[1], entry[2]} }
     end
 
     def inspect(io : IO) : Nil
