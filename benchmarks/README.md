@@ -25,3 +25,5 @@ Ranked summary cases vary the requested top count and frequency distribution. Sc
 Use `--fixed` to run exactly 100 operations per case in a single batch.
 This mode reports the mean per operation and is intended for whole-process measurements.
 Without that flag the runner uses warmed batches as described above.
+
+Catalog search cases place query text in different fields and check all matching CVE IDs in source order. Scale counts records.
