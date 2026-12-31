@@ -141,3 +141,4 @@ top3	descending	256	1263243025
 top3	descending	768	210503809
 top5	distinct	32	2143844657
 top5	distinct	96	1098297483
+top5	distinct	256	1870703607
