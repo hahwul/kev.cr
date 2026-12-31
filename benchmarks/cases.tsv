@@ -160,3 +160,4 @@ top5	descending	96	18717598
 top5	descending	256	542700711
 top5	descending	768	2528841289
 top10	distinct	32	785042714
+top10	distinct	96	2889207694
