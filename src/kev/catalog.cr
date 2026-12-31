@@ -405,12 +405,36 @@ module KEV
     def search(query : String) : Array(Vulnerability)
       needle = query.downcase
       vulnerabilities.select do |v|
-        v.cve_id.downcase.includes?(needle) ||
-          v.vulnerability_name.downcase.includes?(needle) ||
-          v.short_description.downcase.includes?(needle) ||
-          v.vendor_project.downcase.includes?(needle) ||
-          v.product.downcase.includes?(needle)
+        includes_folded?(v.cve_id, needle) ||
+          includes_folded?(v.vulnerability_name, needle) ||
+          includes_folded?(v.short_description, needle) ||
+          includes_folded?(v.vendor_project, needle) ||
+          includes_folded?(v.product, needle)
       end
+    end
+
+    # Search short ASCII fields without allocating a lowercase copy per
+    # record. Delegate Unicode folding and long patterns to String.
+    private def includes_folded?(text : String, needle : String) : Bool
+      return true if needle.empty?
+      unless needle.bytesize <= 32 && text.ascii_only?
+        return text.downcase.includes?(needle)
+      end
+
+      limit = text.bytesize - needle.bytesize
+      first = needle.byte_at(0)
+      start = 0
+      while start <= limit
+        if text.byte_at(start).chr.downcase(:ascii).ord == first
+          offset = 1
+          while offset < needle.bytesize && text.byte_at(start + offset).chr.downcase(:ascii).ord == needle.byte_at(offset)
+            offset += 1
+          end
+          return true if offset == needle.bytesize
+        end
+        start += 1
+      end
+      false
     end
 
     # Group every entry by `cve_year`. Years map to `Array(Vulnerability)`
