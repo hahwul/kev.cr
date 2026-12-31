@@ -1,3 +1,4 @@
 # operation	fixture	scale	crc32
 year	all	32	2103780943
 year	all	128	530233946
+year	all	512	3547048027
