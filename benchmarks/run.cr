@@ -36,6 +36,10 @@ private def measure(&)
 end
 
 private def run_case(op, fixture, size)
+  if op.in?({"vendor-text", "product-text", "title-text", "detail-text", "all-text"})
+    return run_batch_case(op, fixture, size)
+  end
+
   if op.in?({"top1", "top3", "top5", "top10", "top25"})
     return run_extended_case(op, fixture, size)
   end
@@ -84,6 +88,24 @@ private def run_extended_case(op, fixture, size)
     stats = catalog.stats(top: top, now: today)
     {stats.top_vendors, stats.top_products, stats.top_cwes}
   end
+end
+
+private def run_batch_case(op, fixture, size)
+  today = Time.utc(2025, 1, 1)
+  entries = Array.new(size) do |i|
+    text = case fixture
+           when "leading"  then "Module #{i}"
+           when "trailing" then "Project #{i} - MODULE"
+           when "absent"   then "Unrelated record #{i}"
+           when "sparse"   then i % 10 == 0 ? "a MoDule" : "Other #{i}"
+           when "unicode"  then "모듈 Module #{i}"
+           else                 raise "Unknown match"
+           end
+    KEV::Vulnerability.new("CVE-2025-#{1000 + i}", op.in?({"vendor-text", "all-text"}) ? text : "Vendor", op.in?({"product-text", "all-text"}) ? text : "App", op.in?({"title-text", "all-text"}) ? text : "Title", today, op.in?({"detail-text", "all-text"}) ? text : "Description", "Action", today)
+  end
+  catalog = KEV::Catalog.new("v", today, size, entries)
+  query = "module"
+  measure { catalog.search(query).map(&.cve_id) }
 end
 
 # Read a subset or the entire case file on standard input.
